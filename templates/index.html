@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#7b68ee">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="文字转MP3">
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+    <title>文字转MP3 - 人声合成器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif;
+            background: #0f0f1a;
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+            padding-top: max(24px, env(safe-area-inset-top));
+        }
+        h1 {
+            font-size: 2rem;
+            background: linear-gradient(135deg, #7b68ee, #00d4ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+        .subtitle {
+            color: #888;
+            font-size: 0.9rem;
+            margin-bottom: 36px;
+        }
+        .container {
+            background: #1a1a2e;
+            border: 1px solid #2a2a4a;
+            border-radius: 16px;
+            padding: 24px;
+            width: 100%;
+            max-width: 680px;
+            max-width: 680px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-size: 0.85rem;
+            color: #aaa;
+            margin-bottom: 6px;
+        }
+        select {
+            width: 100%;
+            padding: 10px 14px;
+            background: #16162a;
+            border: 1px solid #333355;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        select:focus {
+            border-color: #7b68ee;
+        }
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        textarea {
+            width: 100%;
+            height: 180px;
+            font-size: 16px;
+            padding: 14px;
+            background: #16162a;
+            border: 1px solid #333355;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 1rem;
+            font-family: inherit;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        textarea:focus {
+            border-color: #7b68ee;
+        }
+        textarea::placeholder {
+            color: #555;
+        }
+        .char-count {
+            text-align: right;
+            font-size: 0.75rem;
+            color: #555;
+            margin-top: 4px;
+        }
+        .btn-generate {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #7b68ee, #5b4cdb);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            margin-top: 8px;
+        }
+        .btn-generate:hover {
+            opacity: 0.9;
+        }
+        .btn-generate:active {
+            transform: scale(0.98);
+        }
+        .btn-generate:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 16px;
+            color: #7b68ee;
+            font-size: 0.9rem;
+        }
+        .loading.show {
+            display: block;
+        }
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #333355;
+            border-top-color: #7b68ee;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .tips {
+            margin-top: 24px;
+            padding: 14px;
+            background: #13132a;
+            border-radius: 8px;
+            border-left: 3px solid #7b68ee;
+        }
+        .tips h3 {
+            font-size: 0.85rem;
+            color: #7b68ee;
+            margin-bottom: 8px;
+        }
+        .tips ul {
+            list-style: none;
+            font-size: 0.8rem;
+            color: #777;
+        }
+        .tips li {
+            padding: 2px 0;
+        }
+        .tips li::before {
+            content: "• ";
+            color: #555;
+        }
+        .footer {
+            margin-top: 30px;
+            font-size: 0.75rem;
+            color: #444;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎙️ 文字转 MP3</h1>
+    <p class="subtitle">基于微软 Edge TTS · 纯本地生成 MP3 文件</p>
+
+    <div class="container">
+        <form id="ttsForm" action="/generate" method="post">
+            <div class="form-group">
+                <label>🎤 选择人声</label>
+                <select name="voice" id="voice">
+                    {% for voice_id, voice_name in voices %}
+                    <option value="{{ voice_id }}">{{ voice_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label>⏱️ 语速</label>
+                    <select name="speed" id="speed">
+                        {% for speed_val, speed_name in speeds %}
+                        <option value="{{ speed_val }}">{{ speed_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>🎵 音调</label>
+                    <select name="pitch" id="pitch">
+                        {% for pitch_val, pitch_name in pitches %}
+                        <option value="{{ pitch_val }}">{{ pitch_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>📝 输入文字（支持中英文，最多2000字）</label>
+                <textarea
+                    name="text"
+                    id="text"
+                    placeholder="在这里输入你想转换成语音的文字..."
+                    maxlength="2000"
+                    oninput="updateCharCount()"
+                ></textarea>
+                <div class="char-count" id="charCount">0 / 2000 字</div>
+            </div>
+
+            <button type="submit" class="btn-generate" id="submitBtn">🎙️ 生成 MP3</button>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>正在生成音频，请稍候…
+        </div>
+    </div>
+
+    <div class="container tips">
+        <h3>💡 使用提示</h3>
+        <ul>
+            <li>中文推荐：晓晓（温柔女声）、云扬（新闻男声）</li>
+            <li>英文推荐：Jenny（自然女声）、Aria（美式女声）</li>
+            <li>生成的文件直接下载为 MP3，可在任意设备播放</li>
+            <li>所有处理在本地完成，不上传任何数据</li>
+        </ul>
+    </div>
+
+    <p class="footer">Powered by edge-tts · 由 QClaw 搭建</p>
+
+    <script>
+        function updateCharCount() {
+            const text = document.getElementById('text').value;
+            document.getElementById('charCount').textContent = text.length + ' / 2000 字';
+        }
+
+        document.getElementById('ttsForm').addEventListener('submit', function(e) {
+            const text = document.getElementById('text').value.trim();
+            if (!text) {
+                e.preventDefault();
+                alert('请输入要转换的文字！');
+                return;
+            }
+            document.getElementById('submitBtn').disabled = true;
+            document.getElementById('loading').classList.add('show');
+            document.getElementById('submitBtn').textContent = '生成中…';
+        });
+
+        // 注册 Service Worker（PWA核心）
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/static/sw.js')
+                    .then(reg => console.log('SW registered:', reg.scope))
+                    .catch(err => console.log('SW registration failed:', err));
+            });
+        }
+    </script>
+</body>
+</html>
